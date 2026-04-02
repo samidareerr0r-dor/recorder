@@ -1,8 +1,11 @@
+import os
 from fastapi import FastAPI, File, UploadFile
 from openai import OpenAI
 
 app = FastAPI()
-client = OpenAI()
+
+# ✅ 環境変数からAPIキー読む（これ必須）
+client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
 @app.post("/upload")
 async def upload(file: UploadFile = File(...)):
@@ -10,14 +13,16 @@ async def upload(file: UploadFile = File(...)):
     audio_bytes = await file.read()
 
     # 一時ファイルとして保存
-    with open("temp.webm", "wb") as f:
+    temp_path = "temp.webm"
+    with open(temp_path, "wb") as f:
         f.write(audio_bytes)
 
-    # 文字起こし
-    transcription = client.audio.transcriptions.create(
-        model="gpt-4o-mini-transcribe",
-        file=open("temp.webm", "rb")
-    )
+    # ✅ ファイルはwithで開け（基本中の基本）
+    with open(temp_path, "rb") as audio_file:
+        transcription = client.audio.transcriptions.create(
+            model="gpt-4o-mini-transcribe",
+            file=audio_file
+        )
 
     # 要約
     summary = client.chat.completions.create(
